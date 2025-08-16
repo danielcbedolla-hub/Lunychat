@@ -1,0 +1,411 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#0b141a"/>
+<link rel="manifest" href="manifest.webmanifest">
+<title>Luna — Friend Chat</title>
+<style>
+  :root{
+    --bg:#0b141a;
+    --panel:#111b21;
+    --bar:#1f2c33;
+    --mine:#005c4b;
+    --theirs:#202c33;
+    --text:#e9edef;
+    --muted:#8696a0;
+    --accent:#00a884;
+    --danger:#ff5a5f;
+    --safe:#0abf53;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif}
+  .app{display:flex;flex-direction:column;height:100%;max-width:720px;margin:0 auto;background:var(--panel)}
+  .topbar{display:flex;align-items:center;gap:.6rem;padding:.8rem 1rem;background:var(--bar);position:sticky;top:0;z-index:10;border-bottom:1px solid #17232a}
+  .avatar{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#00a884,#1fdf9f)}
+  .name{font-weight:700}
+  .clock{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .status{font-size:.8rem;color:var(--muted)}
+  .pane{flex:1;overflow:auto;background:url('data:image/svg+xml;utf8,  <svg xmlns=%22http://www.w3.org/2000/svg%22 width=%22160%22 height=%22160%22 fill=%22%238696a01a%22>  <text x=%220%22 y=%2212%22>✶</text></svg>')}
+  .msgs{display:flex;flex-direction:column;gap:.42rem;padding:12px}
+  .msg{max-width:78%;padding:.56rem .66rem;border-radius:.7rem;word-wrap:break-word;line-height:1.25}
+  .mine{align-self:flex-end;background:var(--mine)}
+  .theirs{align-self:flex-start;background:var(--theirs)}
+  .sys{align-self:center;background:#152029;color:var(--muted);border-radius:999px;padding:.28rem .7rem;font-size:.78rem}
+  .meta{display:flex;gap:.4rem;align-items:center;color:var(--muted);font-size:.72rem;margin-top:.2rem}
+  .ticks{white-space:nowrap}
+  .composer{display:flex;gap:.5rem;padding:.6rem;position:sticky;bottom:0;background:var(--bar);border-top:1px solid #17232a}
+  .input{flex:1;display:flex;gap:.5rem;background:#2a3942;border-radius:999px;padding:.5rem .7rem;align-items:center}
+  .input input{flex:1;border:0;background:transparent;color:var(--text);font-size:16px;outline:none}
+  .send{border:0;border-radius:999px;padding:.66rem .9rem;background:var(--accent);color:#062e2c;font-weight:800}
+  .typing-bubble{align-self:flex-start;background:var(--theirs);border-radius:.7rem;padding:.5rem .7rem;display:flex;align-items:center;gap:.26rem}
+  .dot{width:6px;height:6px;border-radius:50%;background:var(--muted);animation:d 1s infinite ease-in-out}
+  .dot:nth-child(2){animation-delay:.15s}
+  .dot:nth-child(3){animation-delay:.3s}
+  @keyframes d{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-2px)}}
+  details.panel{background:#0e171d;border-top:1px solid #17232a}
+  details.panel summary{padding:.7rem 1rem;cursor:pointer;color:var(--muted)}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;padding:0 1rem 1rem}
+  .grid label{font-size:.85rem;color:var(--muted)}
+  .grid input,.grid select{width:100%;padding:.6rem;border:1px solid #22313a;border-radius:.5rem;background:#162229;color:var(--text)}
+  .hint{padding:0 1rem 1rem;color:var(--muted);font-size:.85rem}
+  .pill{display:inline-block;padding:.2rem .5rem;border-radius:999px;background:#152029;color:var(--muted);font-size:.75rem}
+  .bar-actions{margin-left:8px;display:flex;gap:8px}
+  .bar-btn{background:#16343a;border:1px solid #204851;color:#9fd6c8;border-radius:12px;padding:.25rem .5rem;font-size:.76rem}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <div class="avatar" aria-hidden="true"></div>
+    <div>
+      <div class="name" id="botName">Luna</div>
+      <div class="status" id="status">online</div>
+    </div>
+    <div class="bar-actions">
+      <button class="bar-btn" id="installBtn" hidden>Install</button>
+    </div>
+    <div class="clock" id="clock">09:00</div>
+  </div>
+
+  <details class="panel" id="panel">
+    <summary>Settings</summary>
+    <div class="grid">
+      <div>
+        <label>Reply chance (%)</label>
+        <input type="number" id="replyChance" min="0" max="100" value="80" />
+      </div>
+      <div>
+        <label>Max fake delay (min)</label>
+        <input type="number" id="maxDelayMin" min="0" max="30" value="9" />
+      </div>
+      <div>
+        <label>Length</label>
+        <select id="length">
+          <option value="short">short</option>
+          <option value="medium" selected>medium</option>
+          <option value="long">long</option>
+        </select>
+      </div>
+      <div>
+        <label>Tone</label>
+        <select id="tone">
+          <option value="warm" selected>warm</option>
+          <option value="hype">hype</option>
+          <option value="dry">dry</option>
+          <option value="comforting">comforting</option>
+          <option value="flirty-safe">flirty-safe</option>
+        </select>
+      </div>
+      <div>
+        <label>Emoji</label>
+        <select id="emoji">
+          <option value="low">low</option>
+          <option value="medium" selected>medium</option>
+          <option value="high">high</option>
+        </select>
+      </div>
+      <div>
+        <label>Bot name</label>
+        <input type="text" id="nameInput" value="Luna" />
+      </div>
+      <div>
+        <label>Time speed (x)</label>
+        <input type="number" id="speed" min="10" max="240" value="60" />
+      </div>
+      <div>
+        <label>Ghost rate (%)</label>
+        <input type="number" id="ghost" min="0" max="100" value="15" />
+      </div>
+    </div>
+    <div class="hint">
+      <span class="pill">Fake time</span> advances faster (default 1 sec = 1 min).<br>
+      First launch starts at <b>09:00</b>. Next sessions resume where you left off.<br>
+      Export/clear chat: use your browser share or clear site data.<br>
+    </div>
+  </details>
+
+  <div class="pane" id="pane" role="log" aria-live="polite">
+    <div class="msgs" id="msgs"></div>
+  </div>
+
+  <div class="composer" id="composer">
+    <div class="input">
+      <input id="input" type="text" placeholder="Message" autocomplete="off" />
+      <button class="send" id="send" aria-label="Send">Send</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- PWA (best when hosted over HTTPS) ----------
+let deferredPrompt;
+const installBtn = document.getElementById('installBtn');
+window.addEventListener('beforeinstallprompt', (e)=>{
+  e.preventDefault();
+  deferredPrompt = e;
+  installBtn.hidden = false;
+});
+installBtn?.addEventListener('click', async ()=>{
+  if(!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  installBtn.hidden = true;
+});
+if('serviceWorker' in navigator){
+  // Will fail on file:// which is fine; works when hosted
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+
+// ---------- State ----------
+const el = {
+  msgs: document.getElementById('msgs'),
+  pane: document.getElementById('pane'),
+  input: document.getElementById('input'),
+  send: document.getElementById('send'),
+  status: document.getElementById('status'),
+  clock: document.getElementById('clock'),
+  replyChance: document.getElementById('replyChance'),
+  maxDelayMin: document.getElementById('maxDelayMin'),
+  length: document.getElementById('length'),
+  tone: document.getElementById('tone'),
+  emoji: document.getElementById('emoji'),
+  nameInput: document.getElementById('nameInput'),
+  speed: document.getElementById('speed'),
+  ghost: document.getElementById('ghost'),
+  botName: document.getElementById('botName')
+};
+
+const DEFAULT = {
+  settings:{
+    replyChance:80,
+    maxDelayMin:9, // fake minutes
+    length:'medium',
+    tone:'warm',
+    emoji:'medium',
+    name:'Luna',
+    speed:60, // 1s = 1min fake
+    ghost:15
+  },
+  // fake clock: start 09:00 first time; persist baseEpoch & fakeOffset
+  time:{ startStr:'09:00', baseEpoch:null, fakeOffsetMs:0, speed:60 },
+  history:[] // {role:'user'|'bot'|'sys', text, tsFake:number, ticks?:string}
+};
+
+const state = load() || DEFAULT;
+
+// ---------- Fake Time ----------
+function parseHHMM(s){
+  const [hh,mm]=s.split(':').map(x=>parseInt(x,10)||0);
+  const d = new Date(0);
+  d.setUTCHours(hh,mm,0,0);
+  return d;
+}
+function fmtHHMMFromMs(ms){
+  const totalMin = Math.floor(ms/60000);
+  const hh = ((Math.floor(totalMin/60))%24+24)%24;
+  const mm = (totalMin%60+60)%60;
+  return ((''+hh).padStart(2,'0')) + ':' + (''+mm).padStart(2,'0');
+}
+function initClock(){
+  if(!state.time.baseEpoch){
+    state.time.baseEpoch = Date.now();
+    state.time.fakeOffsetMs = parseHHMM(DEFAULT.time.startStr).getUTCHours()*3600000 + parseHHMM(DEFAULT.time.startStr).getUTCMinutes()*60000;
+    state.time.speed = state.settings.speed;
+  }
+}
+function currentFakeMs(){
+  const realDelta = Date.now() - state.time.baseEpoch;
+  return state.time.fakeOffsetMs + realDelta * state.settings.speed;
+}
+function setClockUI(){
+  el.clock.textContent = fmtHHMMFromMs(currentFakeMs());
+}
+
+// ---------- Storage ----------
+function save(){ localStorage.setItem('lunaPWA_v1', JSON.stringify(state)); }
+function load(){
+  try{
+    const raw = localStorage.getItem('lunaPWA_v1');
+    if(!raw) return null;
+    const parsed = JSON.parse(raw);
+    // merge defaults for forward-compat
+    parsed.settings = Object.assign({}, DEFAULT.settings, parsed.settings||{});
+    parsed.time = Object.assign({}, DEFAULT.time, parsed.time||{});
+    return parsed;
+  }catch(e){ return null; }
+}
+
+// ---------- Rendering ----------
+function appendMsg(m, push=true){
+  const wrap = document.createElement('div');
+  wrap.className = m.role==='sys' ? 'sys' : 'msg ' + (m.role==='user' ? 'mine' : 'theirs');
+  if(m.role==='sys'){
+    wrap.textContent = m.text;
+  }else{
+    const timeStr = fmtHHMMFromMs(m.tsFake);
+    wrap.innerHTML = `<div>${escapeHtml(m.text)}</div>
+      <div class="meta"><div class="time">${timeStr}</div><div class="ticks">${m.ticks||''}</div></div>`;
+  }
+  el.msgs.appendChild(wrap);
+  if(push){ state.history.push(m); save(); }
+  el.pane.scrollTop = el.pane.scrollHeight;
+}
+function renderAll(){
+  el.msgs.innerHTML='';
+  for(const m of state.history) appendMsg(m,false);
+  // settings UI
+  el.replyChance.value = state.settings.replyChance;
+  el.maxDelayMin.value = state.settings.maxDelayMin;
+  el.length.value = state.settings.length;
+  el.tone.value = state.settings.tone;
+  el.emoji.value = state.settings.emoji;
+  el.nameInput.value = state.settings.name;
+  el.speed.value = state.settings.speed;
+  el.ghost.value = state.settings.ghost;
+  el.botName.textContent = state.settings.name;
+  setClockUI();
+}
+
+// ---------- Helpers ----------
+function escapeHtml(s){ return s.replace(/[&<>"']/g, c=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+function pick(a){ return a[Math.floor(Math.random()*a.length)]; }
+function randInt(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function chance(p){ return Math.random()<p; }
+const EMOJI = {
+  low: ['','.'],
+  medium: ['🙂','✨','😅','🙌','🤍','🤌'],
+  high: ['🥹','🫶','🤍','✨','😭','🔥','😌','🌟']
+};
+
+// ---------- Bot Brain (lightweight, time-aware) ----------
+const REACTORS = [
+  { re:/(test|exam|quiz|hw|homework|math|study)/i, f: ()=>pick(["proud of u ngl","you got this","how’d it feel at the end?","brain mush yet lol"]) },
+  { re:/(church|service|youth|worship)/i, f: ()=>pick(["amen fr","see u after?","dq run after church?","save me a seat"]) },
+  { re:/(movie|watch|film|theater)/i, f: ()=>pick(["snacks mandatory","what are we watching","no spoilers","popcorn or icee?"]) },
+  { re:/(ice\s?cream|dq|dairy\s?queen|blizzard)/i, f: ()=>pick(["cone or cup tho","oreo blizzard supremacy","im already craving"]) },
+  { re:/(tired|exhausted|stressed|anxious|anxiety|overwhelmed)/i, f: ()=>pick(["breatheee, ur ok","want me to check in later?","quick walk break?","hydrate then text me"]) },
+];
+const SMALL_TALK = [
+  "lol true","valid","wait explain","i get u","omg yes","brb","hold up","same ngl","no way","spilling the tea rn"
+];
+
+function craftReply(userText, fakeNowStr){
+  // casual, a little messy, not AI-ish
+  let base = null;
+  for(const r of REACTORS){
+    if(r.re.test(userText)){ base = r.f(); break; }
+  }
+  if(!base) base = chance(0.5) ? pick(SMALL_TALK) : `noted at ${fakeNowStr}`;
+  // length & tone tweaks
+  if(state.settings.length==='long'){
+    base += chance(0.7) ? ' tell me more' : '';
+  }
+  switch(state.settings.tone){
+    case 'hype': base = base.replace(/\.$/,'!') + ' LETS GO'; break;
+    case 'dry': base = base.toLowerCase(); break;
+    case 'comforting': base = 'hey, you’re okay. ' + base; break;
+    case 'flirty-safe': base = base + ' 😌'; break;
+  }
+  const em = EMOJI[state.settings.emoji]||[''];
+  base += ' ' + pick(em);
+  // time awareness
+  const [hh,mm] = fakeNowStr.split(':');
+  const H = parseInt(hh,10);
+  if(H>=22 || H<6){
+    if(chance(0.4)) base += ' (late lol)';
+  }else if(H>=7 && H<12){
+    if(chance(0.3)) base += ' (gm)';
+  }
+  return base.trim();
+}
+
+// ---------- Typing & Delays (fake minutes mapped to real seconds) ----------
+let typingEl = null;
+function showTyping(){
+  if(typingEl) return;
+  typingEl = document.createElement('div');
+  typingEl.className='typing-bubble';
+  typingEl.innerHTML='<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  el.msgs.appendChild(typingEl);
+  el.pane.scrollTop = el.pane.scrollHeight;
+}
+function hideTyping(){
+  if(typingEl){ typingEl.remove(); typingEl=null; }
+}
+
+function scheduleReply(userText, userFakeTimeMs){
+  // ghost?
+  if(chance(state.settings.ghost/100)){
+    appendMsg({role:'sys', text:'(no reply)', tsFake:userFakeTimeMs});
+    return;
+  }
+  // reply chance
+  if(!chance(state.settings.replyChance/100)){
+    appendMsg({role:'sys', text:'(no reply)', tsFake:userFakeTimeMs});
+    return;
+  }
+  // decide fake delay in minutes
+  const minDelay = 0;
+  const maxDelay = Math.max(0, parseInt(state.settings.maxDelayMin)||0);
+  const delayMin = randInt(minDelay, maxDelay);
+  const realDelayMs = (delayMin*60000)/state.settings.speed; // map fake minutes to real ms
+  // show typing for short part of the delay
+  const typingStart = Math.min(realDelayMs*0.6, 3000);
+  setTimeout(()=>{ el.status.textContent='typing…'; showTyping(); }, Math.max(0, realDelayMs - typingStart));
+  setTimeout(()=>{
+    hideTyping();
+    el.status.textContent='online';
+    const fakeReplyTime = userFakeTimeMs + delayMin*60000;
+    const reply = craftReply(userText, fmtHHMMFromMs(fakeReplyTime));
+    appendMsg({role:'bot', text:reply, tsFake:fakeReplyTime, ticks:'✓✓ blue'});
+  }, realDelayMs);
+}
+
+// ---------- Events ----------
+function sendUser(){
+  const text = el.input.value.trim();
+  if(!text) return;
+  const tsFake = currentFakeMs();
+  appendMsg({role:'user', text, tsFake, ticks:'✓'});
+  el.input.value='';
+  // delivery->read cosmetic
+  setTimeout(()=>{
+    const last = state.history[state.history.length-1];
+    if(last && last.role==='user'){ last.ticks='✓✓ blue'; save(); renderAll(); }
+  }, 250);
+  scheduleReply(text, tsFake);
+}
+
+el.send.addEventListener('click', sendUser);
+el.input.addEventListener('keydown', (e)=>{ if(e.key==='Enter'){ e.preventDefault(); sendUser(); }});
+
+// settings
+[el.replyChance, el.maxDelayMin, el.length, el.tone, el.emoji, el.nameInput, el.speed, el.ghost]
+.forEach(control=>{
+  control.addEventListener('change', ()=>{
+    state.settings.replyChance = Math.max(0, Math.min(100, parseInt(el.replyChance.value)||80));
+    state.settings.maxDelayMin = Math.max(0, Math.min(30, parseInt(el.maxDelayMin.value)||9));
+    state.settings.length = el.length.value;
+    state.settings.tone = el.tone.value;
+    state.settings.emoji = el.emoji.value;
+    state.settings.name = el.nameInput.value || 'Luna';
+    state.settings.speed = Math.max(10, Math.min(240, parseInt(el.speed.value)||60));
+    state.settings.ghost = Math.max(0, Math.min(100, parseInt(el.ghost.value)||15));
+    el.botName.textContent = state.settings.name;
+    save();
+  });
+});
+
+// ---------- Boot ----------
+initClock();
+renderAll();
+appendMsg({role:'sys', text:'Chat ready — fake time active', tsFake: currentFakeMs() });
+
+// Update clock every 500ms
+setInterval(setClockUI, 500);
+</script>
+</body>
+</html>
